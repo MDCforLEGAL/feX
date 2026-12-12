@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>feX — desktop agent</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <img class="brand-mark" src="/icon.svg" alt="" width="22" height="22" />
+          <span class="brand-name">feX</span>
+        </div>
+
+        <nav class="nav" id="nav">
+          <button class="nav-item is-active" data-view="status">Status</button>
+          <button class="nav-item" data-view="chat">Chat</button>
+          <button class="nav-item" data-view="history">History</button>
+          <button class="nav-item" data-view="settings">Settings</button>
+          <button class="nav-item" data-view="logs">Logs</button>
+        </nav>
+
+        <div class="sidebar-foot">
+          <span class="dot" id="conn-dot"></span>
+          <span id="conn-label">connecting…</span>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <div>
+            <h1 id="device-name">Desktop agent</h1>
+            <p class="muted" id="device-sub">local network bridge</p>
+          </div>
+          <div class="topbar-actions">
+            <button class="btn btn-quiet" id="btn-speak">Test voice</button>
+            <button class="btn" id="btn-refresh">Refresh</button>
+          </div>
+        </header>
+
+        <section class="view is-active" id="view-status">
+          <div class="grid">
+            <article class="card">
+              <h2>Connection</h2>
+              <dl class="kv">
+                <dt>Status</dt><dd id="st-paired">—</dd>
+                <dt>LAN address</dt><dd id="st-host">—</dd>
+                <dt>MAC</dt><dd id="st-mac">—</dd>
+                <dt>Protocol</dt><dd id="st-protocol">—</dd>
+                <dt>Uptime</dt><dd id="st-uptime">—</dd>
+              </dl>
+            </article>
+
+            <article class="card">
+              <h2>Pairing</h2>
+              <p class="muted">Type this code in the feX mobile app.</p>
+              <div class="pair-code" id="pair-code">------</div>
+              <div class="row">
+                <button class="btn" id="btn-new-code">New code</button>
+                <button class="btn btn-quiet" id="btn-unpair">Unpair all</button>
+              </div>
+            </article>
+
+            <article class="card">
+              <h2>Wake-on-LAN</h2>
+              <p class="muted">Send a magic packet to this PC. Useful to test the LAN path.</p>
+              <div class="row">
+                <input class="input" id="wol-mac" placeholder="AA:BB:CC:DD:EE:FF" />
+                <button class="btn" id="btn-wol">Send packet</button>
+              </div>
+              <p class="hint" id="wol-hint">Run <code>scripts/Setup-feX-WoL.ps1</code> once to check your adapter.</p>
+            </article>
+
+            <article class="card">
+              <h2>Quick actions</h2>
+              <div class="chips" id="quick-actions">
+                <button class="chip" data-action="power.status">Power status</button>
+                <button class="chip" data-action="process.list">Process list</button>
+                <button class="chip" data-action="media.playpause">Play / pause</button>
+                <button class="chip" data-action="system.lock">Lock screen</button>
+              </div>
+              <pre class="output" id="quick-output">No action run yet.</pre>
+            </article>
+          </div>
+        </section>
+
+        <section class="view" id="view-chat">
+          <div class="card card-chat">
+            <div class="chat-log" id="chat-log"></div>
+            <form class="chat-form" id="chat-form">
+              <input class="input chat-input" id="chat-input" autocomplete="off" placeholder="Type a message for the agent…" />
+              <button class="btn" type="submit">Send</button>
+            </form>
+            <p class="hint" id="chat-hint">Text chat is stored locally in <code>fex.db</code> with the phone history.</p>
+          </div>
+        </section>
+
+        <section class="view" id="view-history">
+          <div class="card">
+            <div class="row row-spread">
+              <h2>Conversation history</h2>
+              <div class="row">
+                <input class="input" id="history-search" placeholder="Search messages" />
+                <button class="btn btn-quiet" id="btn-clear-history">Clear</button>
+              </div>
+            </div>
+            <ul class="history" id="history-list"></ul>
+          </div>
+        </section>
+
+        <section class="view" id="view-settings">
+          <div class="card">
+            <h2>Agent settings</h2>
+            <label class="field">
+              <span>MAC address for WoL</span>
+              <input class="input" id="set-mac" placeholder="AA:BB:CC:DD:EE:FF" />
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="set-launch" />
+              <span>Start with Windows (login auto-start)</span>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="set-shell" />
+              <span>Allow <code>shell.run</code> commands from the phone</span>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="set-gh-autosubmit" />
+              <span>Submit crashes to GitHub automatically</span>
+            </label>
+            <label class="field">
+              <span>GitHub repository</span>
+              <input class="input" id="set-gh-repo" placeholder="owner/repo" />
+            </label>
+            <label class="field">
+              <span>GitHub token (optional, stored locally)</span>
+              <input class="input" id="set-gh-token" type="password" placeholder="not set" />
+            </label>
+            <div class="row">
+              <button class="btn" id="btn-save-settings">Save settings</button>
+              <span class="hint" id="settings-hint"></span>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>AI provider (your own key)</h2>
+            <p class="muted">feX asks your provider directly. The key is encrypted with Windows DPAPI and never leaves this PC unless you send it to your phone.</p>
+            <label class="field">
+              <span>Provider</span>
+              <select class="input" id="ai-provider">
+                <option value="gemini">Google Gemini</option>
+                <option value="openai">OpenAI</option>
+                <option value="groq">Groq</option>
+                <option value="ollama">Ollama (local)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Model</span>
+              <input class="input" id="ai-model" placeholder="gemini-2.0-flash" />
+            </label>
+            <label class="field">
+              <span>Endpoint</span>
+              <input class="input" id="ai-endpoint" placeholder="https://…" />
+            </label>
+            <label class="field">
+              <span>API key <span class="hint" id="ai-key-state">not set</span></span>
+              <input class="input" id="ai-key" type="password" placeholder="paste your key" autocomplete="off" />
+            </label>
+            <div class="row">
+              <button class="btn" id="btn-save-ai">Save key</button>
+              <button class="btn btn-quiet" id="btn-test-ai">Test</button>
+              <button class="btn btn-quiet" id="btn-clear-ai">Remove key</button>
+            </div>
+            <p class="hint" id="ai-hint">Smart answers are off until you save a key. Local commands always work.</p>
+          </div>
+
+          <div class="card">
+            <h2>Voice</h2>
+            <p class="muted">The cloning engine uses your own reference sample for a calm, natural voice.</p>
+            <label class="field">
+              <span>Engine</span>
+              <select class="input" id="tts-engine">
+                <option value="system">Windows system voice</option>
+                <option value="xtts">Coqui XTTS v2 (voice cloning)</option>
+                <option value="f5">F5-TTS (voice cloning)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Voice server</span>
+              <input class="input" id="tts-server" placeholder="http://127.0.0.1:8020" />
+            </label>
+            <label class="field">
+              <span>Reference sample</span>
+              <input class="input" id="tts-voice" placeholder="assets/voices/custom_voice.wav" />
+            </label>
+            <p class="hint" id="tts-hint">Run scripts/Install-feX-Voice.ps1 once to set up the engine.</p>
+            <div class="row">
+              <button class="btn" id="btn-save-tts">Save voice</button>
+              <button class="btn btn-quiet" id="btn-test-tts">Speak test</button>
+              <button class="btn btn-quiet" id="btn-prerender">Cache common phrases</button>
+              <button class="btn btn-quiet" id="btn-clear-cache">Clear cache</button>
+            </div>
+            <div class="row" style="margin-top:14px">
+              <button class="btn btn-quiet" id="btn-send-settings">Send settings to phone</button>
+              <span class="hint" id="sync-hint"></span>
+            </div>
+          </div>
+        </section>
+
+        <section class="view" id="view-logs">
+          <div class="card">
+            <div class="row row-spread">
+              <h2>Error log</h2>
+              <button class="btn btn-quiet" id="btn-report">Report to GitHub</button>
+            </div>
+            <pre class="output output-tall" id="log-output">Loading…</pre>
+          </div>
+        </section>
+      </main>
+    </div>
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>

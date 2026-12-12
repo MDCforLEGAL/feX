@@ -1,0 +1,318 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="18dp">
+
+        <TextView
+            style="@style/FeXSection"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Your PC" />
+
+        <TextView
+            style="@style/FeXBody"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            android:text="The app finds the PC on your Wi-Fi. You can also type the address by hand."
+            android:textColor="@color/text_dim" />
+
+        <Button
+            android:id="@+id/btn_discover"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:backgroundTint="@color/surface_high"
+            android:text="Find my PC"
+            android:textColor="@color/text" />
+
+        <EditText
+            android:id="@+id/field_host"
+            style="@style/FeXInput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:hint="PC address, for example 192.168.1.20"
+            android:inputType="textUri" />
+
+        <EditText
+            android:id="@+id/field_mac"
+            style="@style/FeXInput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:hint="PC MAC for wake, for example AA:BB:CC:DD:EE:FF"
+            android:inputType="text" />
+
+        <TextView
+            android:id="@+id/label_pair"
+            style="@style/FeXSection"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Pairing" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/field_code"
+                style="@style/FeXInput"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:hint="6-digit code from the PC"
+                android:inputType="number"
+                android:maxLength="6" />
+
+            <Button
+                android:id="@+id/btn_pair"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:backgroundTint="@color/surface_high"
+                android:text="Pair"
+                android:textColor="@color/text" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/label_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textColor="@color/text_dim"
+            android:textSize="12sp" />
+
+        <TextView
+            style="@style/FeXSection"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="AI provider (your own key)" />
+
+        <TextView
+            style="@style/FeXBody"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            android:text="feX asks your provider directly. The key is encrypted with the Android Keystore and never leaves the phone unless you send it to your PC."
+            android:textColor="@color/text_dim" />
+
+        <Spinner
+            android:id="@+id/ai_provider"
+            android:layout_width="match_parent"
+            android:layout_height="48dp" />
+
+        <EditText
+            android:id="@+id/ai_model"
+            style="@style/FeXInput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:hint="Model, for example gemini-2.0-flash"
+            android:inputType="text" />
+
+        <EditText
+            android:id="@+id/ai_endpoint"
+            style="@style/FeXInput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:hint="Endpoint address"
+            android:inputType="textUri" />
+
+        <EditText
+            android:id="@+id/ai_key"
+            style="@style/FeXInput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:hint="API key (stored encrypted)"
+            android:importantForAutofill="no"
+            android:inputType="textPassword" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btn_save_ai"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:backgroundTint="@color/surface_high"
+                android:text="Save key"
+                android:textColor="@color/text" />
+
+            <Button
+                android:id="@+id/btn_test_ai"
+                style="@style/FeXQuiet"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Test" />
+
+            <Button
+                android:id="@+id/btn_send_ai"
+                style="@style/FeXQuiet"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Send to PC" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/label_ai"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="6dp"
+            android:textColor="@color/text_dim"
+            android:textSize="12sp" />
+
+        <TextView
+            style="@style/FeXSection"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Voice and chat" />
+
+        <CheckBox
+            android:id="@+id/toggle_offload"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:buttonTint="@color/accent"
+            android:text="Use the PC voice when connected (voice cloning)"
+            android:textColor="@color/text" />
+
+        <Button
+            android:id="@+id/btn_clear_voice"
+            style="@style/FeXQuiet"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Clear cached voice clips" />
+
+        <CheckBox
+            android:id="@+id/toggle_wake"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:buttonTint="@color/accent"
+            android:text="Wake word “hey feX” (needs microphone)"
+            android:textColor="@color/text" />
+
+        <CheckBox
+            android:id="@+id/toggle_tts"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:buttonTint="@color/accent"
+            android:text="Speak answers aloud"
+            android:textColor="@color/text" />
+
+        <Button
+            android:id="@+id/btn_test_voice"
+            style="@style/FeXQuiet"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Test voice" />
+
+        <TextView
+            style="@style/FeXSection"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Assistant and background" />
+
+        <Button
+            android:id="@+id/btn_assistant"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:backgroundTint="@color/surface_high"
+            android:text="Set feX as default assistant"
+            android:textColor="@color/text" />
+
+        <Button
+            android:id="@+id/btn_accessibility"
+            style="@style/FeXQuiet"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="start|center_vertical"
+            android:text="Open accessibility settings" />
+
+        <Button
+            android:id="@+id/btn_battery"
+            style="@style/FeXQuiet"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="start|center_vertical"
+            android:text="Ignore battery optimisation" />
+
+        <CheckBox
+            android:id="@+id/toggle_boot"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:buttonTint="@color/accent"
+            android:text="Start feX when the phone boots"
+            android:textColor="@color/text" />
+
+        <TextView
+            style="@style/FeXSection"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Error reporting" />
+
+        <EditText
+            android:id="@+id/field_repo"
+            style="@style/FeXInput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="owner/repo"
+            android:inputType="text" />
+
+        <EditText
+            android:id="@+id/field_token"
+            style="@style/FeXInput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:hint="GitHub token (optional)"
+            android:importantForAutofill="no"
+            android:inputType="textPassword" />
+
+        <CheckBox
+            android:id="@+id/toggle_autoreport"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:buttonTint="@color/accent"
+            android:text="Submit crashes to GitHub automatically"
+            android:textColor="@color/text" />
+
+        <TextView
+            android:id="@+id/label_log"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="6dp"
+            android:textColor="@color/text_faint"
+            android:textSize="11sp" />
+
+        <Button
+            android:id="@+id/btn_report"
+            style="@style/FeXQuiet"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Send last error report" />
+
+        <TextView
+            android:id="@+id/label_version"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="18dp"
+            android:paddingBottom="10dp"
+            android:textColor="@color/text_faint"
+            android:textSize="11sp" />
+    </LinearLayout>
+</ScrollView>

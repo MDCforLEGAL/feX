@@ -1,0 +1,23 @@
+{
+  "name": "fex-windows-agent",
+  "version": "0.1.0",
+  "description": "feX Windows desktop agent: local network bridge, task execution and wake-on-LAN",
+  "license": "MIT",
+  "type": "module",
+  "main": "src/main/agent.js",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node src/main/agent.js",
+    "desktop": "electron .",
+    "test": "node --test test/*.test.js",
+    "check": "node --check src/main/agent.js && node --test test/*.test.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0"
+  }
+}
