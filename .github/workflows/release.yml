@@ -85,3 +85,87 @@ jobs:
             echo "Creating the release $TAG."
             gh release create "$TAG" --title "$TITLE" --notes-file release-body.md --verify-tag --latest
           fi
+
+  windows-build:
+    needs: release
+    # Windows is required: the installer tool (NSIS) and the exe resource
+    # editor do not run on Linux without Wine.
+    runs-on: windows-latest
+    steps:
+      - name: Pick the tag
+        id: meta
+        shell: bash
+        run: |
+          TAG="${{ inputs.tag }}"
+          if [ -z "$TAG" ]; then TAG="${{ github.ref_name }}"; fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.meta.outputs.tag }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build the Windows app
+        shell: bash
+        run: |
+          cd windows
+          npm install --no-audit --no-fund
+          npx electron-builder --win nsis portable --x64
+
+      - name: Attach the Windows files
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          ls -l windows/dist
+          gh release upload "$TAG" windows/dist/*.exe --clobber
+
+  android-build:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pick the tag
+        id: meta
+        shell: bash
+        run: |
+          TAG="${{ inputs.tag }}"
+          if [ -z "$TAG" ]; then TAG="${{ github.ref_name }}"; fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.meta.outputs.tag }}
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build the Android app
+        run: |
+          cd mobile
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Rename the APK
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          mkdir -p out
+          cp mobile/app/build/outputs/apk/debug/app-debug.apk \
+            "out/feX-${TAG}-debug.apk"
+          ls -l out
+
+      - name: Attach the APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          gh release upload "$TAG" out/*.apk --clobber
