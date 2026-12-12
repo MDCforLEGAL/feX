@@ -79,7 +79,7 @@ offloading, crash reporting, default-assistant support and boot auto-start.
   `.github/workflows/release.yml` build release notes from this file when a
   `v*` tag is pushed.
 - Tests: 68 `node:test` checks for protocol, WoL, history, logger, commands,
-  AI, TTS, secret storage, OCR-free server APIs, pairing and frames.
+  AI, TTS, secret storage, the HTTP API, pairing and frames.
 
 ### Changed
 
