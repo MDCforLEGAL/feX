@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">feX</string>
+    <string name="settings_title">Settings</string>
+    <string name="accessibility_label">feX hands-free control</string>
+    <string name="status_offline">Not connected to a PC</string>
+    <string name="status_searching">Looking for your PC…</string>
+    <string name="status_connected">Connected</string>
+    <string name="status_needs_pairing">Found the PC. Enter the pair code.</string>
+    <string name="hint_input">Type a command</string>
+    <string name="send">Send</string>
+    <string name="speak">Speak</string>
+    <string name="stop">Stop</string>
+    <string name="settings">Settings</string>
+    <string name="wake_pc">Wake PC</string>
+    <string name="notification_channel">feX agent</string>
+    <string name="notification_title">feX is listening</string>
+    <string name="notification_text">Say “hey feX” or open the app to type.</string>
+    <string name="accessibility_description">feX uses this service to tap, scroll and read the screen for hands-free commands you ask for.</string>
+</resources>

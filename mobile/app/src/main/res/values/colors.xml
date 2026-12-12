@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mature dark palette: matte charcoal layers, one muted steel accent. -->
+    <color name="bg">#0F1114</color>
+    <color name="surface">#171A1E</color>
+    <color name="surface_high">#1D2126</color>
+    <color name="line">#2A2F36</color>
+    <color name="line_soft">#23272D</color>
+    <color name="text">#E4E7EA</color>
+    <color name="text_dim">#9AA2AB</color>
+    <color name="text_faint">#6F777F</color>
+    <color name="accent">#7F93A6</color>
+    <color name="accent_pressed">#3E4852</color>
+    <color name="ok">#6F9A78</color>
+    <color name="warn">#B0925A</color>
+    <color name="err">#B3766E</color>
+    <color name="bubble_user">#20272E</color>
+    <color name="bubble_bot">#1B1F24</color>
+</resources>
