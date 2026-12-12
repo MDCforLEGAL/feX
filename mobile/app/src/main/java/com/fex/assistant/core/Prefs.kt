@@ -57,6 +57,36 @@ class Prefs(context: Context) {
         get() = store.getString(KEY_GH_TOKEN, null)
         set(value) = store.edit().putString(KEY_GH_TOKEN, value).apply()
 
+    // --- BYOK AI (the key itself lives in SecureStore) -------------------
+    var aiProvider: String
+        get() = store.getString(KEY_AI_PROVIDER, "gemini") ?: "gemini"
+        set(value) = store.edit().putString(KEY_AI_PROVIDER, value).apply()
+
+    var aiModel: String
+        get() = store.getString(KEY_AI_MODEL, "") ?: ""
+        set(value) = store.edit().putString(KEY_AI_MODEL, value).apply()
+
+    var aiEndpoint: String
+        get() = store.getString(KEY_AI_ENDPOINT, "") ?: ""
+        set(value) = store.edit().putString(KEY_AI_ENDPOINT, value).apply()
+
+    var aiEnabled: Boolean
+        get() = store.getBoolean(KEY_AI_ENABLED, false)
+        set(value) = store.edit().putBoolean(KEY_AI_ENABLED, value).apply()
+
+    var aiLanguage: String
+        get() = store.getString(KEY_AI_LANGUAGE, "en") ?: "en"
+        set(value) = store.edit().putString(KEY_AI_LANGUAGE, value).apply()
+
+    // --- Voice ---------------------------------------------------------
+    var offloadVoice: Boolean
+        get() = store.getBoolean(KEY_OFFLOAD_VOICE, true)
+        set(value) = store.edit().putBoolean(KEY_OFFLOAD_VOICE, value).apply()
+
+    var voiceLanguage: String
+        get() = store.getString(KEY_VOICE_LANG, "en") ?: "en"
+        set(value) = store.edit().putString(KEY_VOICE_LANG, value).apply()
+
     val deviceName: String
         get() = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
 
@@ -73,5 +103,12 @@ class Prefs(context: Context) {
         private const val KEY_AUTO_REPORT = "auto_report"
         private const val KEY_REPO = "github_repo"
         private const val KEY_GH_TOKEN = "github_token"
+        private const val KEY_AI_PROVIDER = "ai_provider"
+        private const val KEY_AI_MODEL = "ai_model"
+        private const val KEY_AI_ENDPOINT = "ai_endpoint"
+        private const val KEY_AI_ENABLED = "ai_enabled"
+        private const val KEY_AI_LANGUAGE = "ai_language"
+        private const val KEY_OFFLOAD_VOICE = "offload_voice"
+        private const val KEY_VOICE_LANG = "voice_language"
     }
 }

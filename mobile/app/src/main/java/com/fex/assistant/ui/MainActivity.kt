@@ -19,10 +19,12 @@ import com.fex.assistant.core.CrashLogger
 import com.fex.assistant.core.FexClient
 import com.fex.assistant.core.HistoryDb
 import com.fex.assistant.core.Prefs
+import com.fex.assistant.core.SecureStore
 import com.fex.assistant.service.AgentService
 import com.fex.assistant.service.FeXAccessibilityService
 import com.fex.assistant.voice.Earcons
 import com.fex.assistant.voice.Tts
+import com.fex.assistant.voice.VoiceRouter
 
 /**
  * Voice and text chat in one screen.
@@ -33,7 +35,7 @@ class MainActivity : Activity(), FexClient.Listener {
     private lateinit var prefs: Prefs
     private lateinit var db: HistoryDb
     private lateinit var adapter: ChatAdapter
-    private lateinit var tts: Tts
+    private lateinit var voice: VoiceRouter
     private lateinit var earcons: Earcons
 
     private lateinit var statusText: TextView
@@ -50,7 +52,7 @@ class MainActivity : Activity(), FexClient.Listener {
 
         prefs = Prefs(this)
         db = HistoryDb.get(this)
-        tts = Tts(this)
+        voice = VoiceRouter(applicationContext, Tts(this))
         earcons = Earcons(this)
         adapter = ChatAdapter(this)
 
@@ -99,7 +101,7 @@ class MainActivity : Activity(), FexClient.Listener {
 
     override fun onDestroy() {
         super.onDestroy()
-        tts.shutdown()
+        voice.shutdown()
         earcons.release()
         recognizer?.destroy()
         recognizer = null
@@ -121,7 +123,7 @@ class MainActivity : Activity(), FexClient.Listener {
         FexClient.sendChat(text, source = "text") { reply ->
             runOnUiThread {
                 loadHistory()
-                if (prefs.speakReplies) tts.speak(reply)
+                voice.speak(reply)
             }
         }
         loadHistory()
@@ -151,7 +153,7 @@ class MainActivity : Activity(), FexClient.Listener {
         listening = true
         earcons.playListening()
         hintText.text = "Listening…"
-        tts.stop()
+        voice.stop()
 
         if (recognizer == null) {
             recognizer = SpeechRecognizer.createSpeechRecognizer(this).also {
@@ -207,7 +209,7 @@ class MainActivity : Activity(), FexClient.Listener {
             FexClient.sendChat(text, source = "voice") { reply ->
                 runOnUiThread {
                     loadHistory()
-                    if (prefs.speakReplies) tts.speak(reply)
+                    voice.speak(reply)
                 }
             }
             loadHistory()
@@ -238,11 +240,15 @@ class MainActivity : Activity(), FexClient.Listener {
     private fun buildHint(): String {
         val accessibility = if (FeXAccessibilityService.isRunning) "Accessibility on" else "Accessibility off"
         val paired = if (prefs.token.isNullOrBlank()) "not paired" else "paired"
-        return "$accessibility · $paired · type “help” for commands"
+        val ai = if (prefs.aiEnabled && SecureStore.has(this)) "AI on" else "AI off"
+        return "$accessibility · $paired · $ai · type “help” for commands"
     }
 
     override fun onStateChanged(state: FexClient.State, detail: String) {
-        runOnUiThread { updateStatus(state, detail) }
+        runOnUiThread {
+            updateStatus(state, detail)
+            if (state == FexClient.State.CONNECTED) voice.prefetchCommonPhrases()
+        }
     }
 
     override fun onHistoryChanged() {
@@ -250,7 +256,7 @@ class MainActivity : Activity(), FexClient.Listener {
     }
 
     override fun onPcReply(text: String) {
-        if (prefs.speakReplies) tts.speak(text)
+        voice.speak(text)
     }
 
     // --- permissions -----------------------------------------------------

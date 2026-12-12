@@ -9,19 +9,25 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import com.fex.assistant.R
+import com.fex.assistant.core.AiClient
 import com.fex.assistant.core.CrashLogger
 import com.fex.assistant.core.Discovery
 import com.fex.assistant.core.FexClient
 import com.fex.assistant.core.GitHubReporter
+import com.fex.assistant.core.HistoryDb
 import com.fex.assistant.core.Prefs
+import com.fex.assistant.core.SecureStore
 import com.fex.assistant.service.AgentService
 import com.fex.assistant.voice.Tts
+import com.fex.assistant.voice.VoiceCache
 
 /** Pairing, permissions, onboarding and error reporting. */
 class SettingsActivity : Activity() {
@@ -36,6 +42,11 @@ class SettingsActivity : Activity() {
     private lateinit var fieldToken: EditText
     private lateinit var labelStatus: TextView
     private lateinit var labelLog: TextView
+    private lateinit var labelAi: TextView
+    private lateinit var aiProvider: Spinner
+    private lateinit var aiModel: EditText
+    private lateinit var aiEndpoint: EditText
+    private lateinit var aiKey: EditText
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,6 +62,11 @@ class SettingsActivity : Activity() {
         fieldToken = findViewById(R.id.field_token)
         labelStatus = findViewById(R.id.label_status)
         labelLog = findViewById(R.id.label_log)
+        labelAi = findViewById(R.id.label_ai)
+        aiProvider = findViewById(R.id.ai_provider)
+        aiModel = findViewById(R.id.ai_model)
+        aiEndpoint = findViewById(R.id.ai_endpoint)
+        aiKey = findViewById(R.id.ai_key)
 
         fieldHost.setText(prefs.host ?: "")
         fieldMac.setText(prefs.mac ?: "")
@@ -61,6 +77,16 @@ class SettingsActivity : Activity() {
         findViewById<CheckBox>(R.id.toggle_tts).isChecked = prefs.speakReplies
         findViewById<CheckBox>(R.id.toggle_boot).isChecked = prefs.startOnBoot
         findViewById<CheckBox>(R.id.toggle_autoreport).isChecked = prefs.autoReport
+        findViewById<CheckBox>(R.id.toggle_offload).isChecked = prefs.offloadVoice
+
+        setupAiSection()
+        findViewById<Button>(R.id.btn_save_ai).setOnClickListener { saveAi(showTest = false) }
+        findViewById<Button>(R.id.btn_test_ai).setOnClickListener { saveAi(showTest = true) }
+        findViewById<Button>(R.id.btn_send_ai).setOnClickListener { sendAiToPc() }
+        findViewById<Button>(R.id.btn_clear_voice).setOnClickListener {
+            val removed = VoiceCache.clear(this)
+            labelAi.text = "Removed $removed cached voice clips."
+        }
 
         findViewById<Button>(R.id.btn_discover).setOnClickListener { findPc() }
         findViewById<Button>(R.id.btn_pair).setOnClickListener { pair() }
@@ -94,6 +120,10 @@ class SettingsActivity : Activity() {
         prefs.speakReplies = findViewById<CheckBox>(R.id.toggle_tts).isChecked
         prefs.startOnBoot = findViewById<CheckBox>(R.id.toggle_boot).isChecked
         prefs.autoReport = findViewById<CheckBox>(R.id.toggle_autoreport).isChecked
+        prefs.offloadVoice = findViewById<CheckBox>(R.id.toggle_offload).isChecked
+        prefs.aiModel = aiModel.text.toString().trim()
+        prefs.aiEndpoint = aiEndpoint.text.toString().trim()
+        prefs.aiProvider = selectedProvider()
 
         if (prefs.wakeWord) {
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
@@ -109,6 +139,90 @@ class SettingsActivity : Activity() {
     override fun onDestroy() {
         super.onDestroy()
         tts.shutdown()
+    }
+
+    // --- AI provider -----------------------------------------------------
+
+    private fun providerIds(): List<String> = AiClient.providerIds()
+
+    private fun providerLabels(): List<String> = providerIds().map { AiClient.labelOf(it) }
+
+    private fun selectedProvider(): String {
+        val index = aiProvider.selectedItemPosition
+        return providerIds().getOrElse(index) { "gemini" }
+    }
+
+    private fun setupAiSection() {
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, providerLabels())
+        aiProvider.adapter = adapter
+        val saved = providerIds().indexOf(prefs.aiProvider).coerceAtLeast(0)
+        aiProvider.setSelection(saved)
+
+        val config = AiClient.normalize(prefs.aiProvider, prefs.aiModel, prefs.aiEndpoint)
+        aiModel.setText(config.model)
+        aiEndpoint.setText(config.endpoint)
+        aiProvider.setOnItemSelectedListener(object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                val defaults = AiClient.normalize(providerIds()[position], null, null)
+                aiModel.setText(defaults.model)
+                aiEndpoint.setText(defaults.endpoint)
+                updateAiLabel()
+            }
+
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+        })
+        updateAiLabel()
+    }
+
+    private fun updateAiLabel() {
+        val provider = AiClient.labelOf(selectedProvider())
+        val key = SecureStore.maskedHint(this)
+        labelAi.text = "$provider · key $key · smart answers " +
+            if (prefs.aiEnabled) "on" else "off"
+    }
+
+    private fun saveAi(showTest: Boolean) {
+        val provider = selectedProvider()
+        prefs.aiProvider = provider
+        prefs.aiModel = aiModel.text.toString().trim()
+        prefs.aiEndpoint = aiEndpoint.text.toString().trim()
+        val key = aiKey.text.toString().trim()
+        if (key.isNotEmpty()) {
+            if (!SecureStore.save(this, key)) {
+                labelAi.text = "Could not encrypt the key. Nothing was saved."
+                return
+            }
+            aiKey.setText("")
+        }
+        prefs.aiEnabled = true
+        updateAiLabel()
+
+        if (!showTest) {
+            labelAi.text = "Saved. The key is encrypted on this phone."
+            return
+        }
+        labelAi.text = "Asking the provider…"
+        val history = HistoryDb.get(this).recent(4)
+        AiClient.ask(this, "Reply with one short sentence.", history) { result ->
+            labelAi.text = if (result.ok) {
+                "Provider answered: ${result.text.take(120)}"
+            } else {
+                "${result.error} (${result.code})"
+            }
+        }
+    }
+
+    private fun sendAiToPc() {
+        prefs.aiProvider = selectedProvider()
+        prefs.aiModel = aiModel.text.toString().trim()
+        prefs.aiEndpoint = aiEndpoint.text.toString().trim()
+        prefs.aiEnabled = true
+        val sent = FexClient.pushAiSettings(includeKey = SecureStore.has(this))
+        labelAi.text = if (sent) {
+            "AI settings sent to the PC over your local network."
+        } else {
+            "Pair the PC first. Settings sync needs the local link."
+        }
     }
 
     private fun findPc() {
