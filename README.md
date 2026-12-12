@@ -20,12 +20,15 @@ Both parts talk **directly on your local network**. No cloud account is needed. 
 7. [Step 5: make feX your default assistant](#step-5-make-fex-your-default-assistant)
 8. [Step 6: allow accessibility control](#step-6-allow-accessibility-control)
 9. [Auto-start on boot](#auto-start-on-boot)
-10. [What you can say or type](#what-you-can-say-or-type)
-11. [Error logs and GitHub reports](#error-logs-and-github-reports)
-12. [Build from source](#build-from-source)
-13. [Project layout](#project-layout)
-14. [Troubleshooting](#troubleshooting)
-15. [License](#license)
+10. [Use your own AI key](#use-your-own-ai-key)
+11. [Set up the cloned assistant voice](#set-up-the-cloned-assistant-voice)
+12. [Voice offloading and the audio cache](#voice-offloading-and-the-audio-cache)
+13. [What you can say or type](#what-you-can-say-or-type)
+14. [Error logs and GitHub reports](#error-logs-and-github-reports)
+15. [Build from source](#build-from-source)
+16. [Project layout](#project-layout)
+17. [Troubleshooting](#troubleshooting)
+18. [License](#license)
 
 ---
 
@@ -162,6 +165,108 @@ feX only acts when you give a command, such as "tap Save" or "scroll down". It d
 
 **Windows:** `Install-feX-Autostart.ps1` adds a login entry, or use **Settings → Start with Windows** in the dashboard.
 
+## Use your own AI key
+
+feX works without a key: local commands such as "lock the pc" always run. A
+key gives natural answers to open questions, for example "why is my build
+slow?" or "summarise this note".
+
+### Get a free key (one option is enough)
+
+| Provider | Free option | Where to get the key |
+| --- | --- | --- |
+| Google Gemini | Free tier with a daily limit | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) → **Create API key** |
+| Groq | Free tier, very fast answers | [console.groq.com/keys](https://console.groq.com/keys) → **Create API Key** |
+| OpenAI | Paid, no free tier | [platform.openai.com/api-keys](https://platform.openai.com/api-keys) |
+| Ollama | Free and fully local, no key | Install [Ollama](https://ollama.com), then run `ollama pull llama3.1` |
+
+For Gemini: sign in with a Google account, open **Get API key**, create one,
+and copy the text that starts with `AIza`.
+
+### Enter the key
+
+1. **Windows:** open the dashboard → **Settings → AI provider**. Pick the
+   provider, keep or change the model, paste the key, press **Save key**, then
+   **Test**.
+2. **Android:** open **feX → Settings → AI provider**. Pick the provider, paste
+   the key, press **Save key**, then **Test**.
+
+You can use one device only, or both.
+
+### Sync between phone and PC
+
+- **From the PC:** dashboard → **Settings → Send settings to phone**. The phone
+  gets provider, model and endpoint. The key stays on the PC: this button never
+  includes it.
+- **From the phone:** **Settings → Send to PC** sends provider, model, endpoint
+  and the key over your own Wi-Fi to the paired PC.
+
+### How keys are stored
+
+| Device | Storage | What is written |
+| --- | --- | --- |
+| Windows | DPAPI, user scope (the same protection behind Credential Manager) | `%APPDATA%\feX\secrets.json`, encrypted blob only |
+| Android | Android Keystore AES-GCM key | ciphertext in the app's private preferences |
+
+Keys are removed from any log or issue report. `config.json` holds provider,
+model and endpoint, never the key.
+
+### When no key exists or the limit is reached
+
+feX does not stop. It answers with the local command engine and adds one short
+line to the chat: *Add your own AI key in Settings for smart replies.* The same
+happens for a refused key or a provider rate limit. No dialog blocks the chat.
+
+## Set up the cloned assistant voice
+
+The PC can speak with a realistic voice built from one sample of your own
+speech. This is zero-shot cloning, so no training is needed.
+
+1. Record 10–30 seconds of calm, clean speech. See
+   [`assets/voices/README.md`](assets/voices/README.md) for the rules and an
+   ffmpeg command.
+2. Save it as `assets/voices/custom_voice.wav`.
+3. In PowerShell:
+
+   ```powershell
+   cd windows
+   powershell -ExecutionPolicy Bypass -File .\scripts\Install-feX-Voice.ps1 -Start -Test
+   ```
+
+   The script creates a private Python environment, installs Coqui XTTS v2,
+   checks the sample length, starts the local server on port 8020 and plays a
+   test sentence. The first start downloads the model (about 2 GB). A GPU is
+   faster; a modern CPU works too.
+4. In the dashboard open **Settings → Voice**:
+   - Engine: **Coqui XTTS v2 (voice cloning)**
+   - Voice server: `http://127.0.0.1:8020`
+   - Reference sample: the full path to `custom_voice.wav`
+   - Press **Save voice**, then **Speak test**.
+5. Press **Cache common phrases** so greetings and confirmations are instant.
+
+Languages: XTTS v2 covers English, Turkish, Spanish, French, German, Italian,
+Portuguese, Polish, Russian, Dutch, Czech, Arabic, Chinese, Japanese, Hungarian,
+Korean and Hindi. Set the language in the request; `tr` gives Turkish.
+
+No cloning engine? Keep the engine on **Windows system voice**. It always
+works and needs no download.
+
+## Voice offloading and the audio cache
+
+The phone decides how to speak each answer:
+
+1. **Cached clip** — a common phrase ("Done.", "Listening.") plays from disk
+   with no delay.
+2. **PC voice** — when the phone is connected and *Use the PC voice when
+   connected* is on, the phone asks the PC to render the sentence. The WAV
+   comes back over your Wi-Fi and plays at once.
+3. **On-device voice** — when the PC is off, unreachable, or the engine is not
+   ready, the phone speaks with its own voice. Speech never fails.
+
+Both sides cache rendered clips by text. To remove the phone cache: **Settings
+→ Clear cached voice clips**. To remove the PC cache: dashboard → **Settings →
+Voice → Clear cache**.
+
 ## What you can say or type
 
 | Say or type | What happens |
@@ -195,7 +300,7 @@ Both clients remove tokens, passwords and home paths before writing or sending a
 ```powershell
 cd windows
 npm install
-npm test        # 37 unit and integration checks
+npm test        # 68 unit and integration checks
 npm start
 ```
 
@@ -213,15 +318,18 @@ The APK lands in `mobile/app/build/outputs/apk/debug/`.
 ```
 feX/
 ├── assets/sounds/        quiet UI cues (WAV): listening, done, error, wake
+├── assets/voices/        your reference voice sample (ignored by Git) + guide
 ├── shared/protocol/      LAN protocol: PROTOCOL.md + feX-protocol.json
 ├── windows/
-│   ├── src/core/         config, protocol, WoL, discovery, tasks, history, logger, server
+│   ├── src/core/         config, protocol, WoL, discovery, tasks, history, logger,
+│   │                     server, ai (BYOK), tts (voice engines), securestore
 │   ├── src/main/         agent entry point, Electron tray shell
 │   ├── src/ui/           dashboard (dark, one page)
-│   ├── scripts/          WoL setup, auto-start install, diagnostics (PowerShell)
+│   ├── scripts/          WoL setup, auto-start, diagnostics, voice setup, XTTS server
 │   └── test/             node:test checks
 ├── mobile/
-│   └── app/src/main/     Kotlin app: core, voice, service, assistant, ui, res
+│   └── app/src/main/     Kotlin app: core (ai, securestore), voice (router, cache),
+│                         service, assistant, ui, res
 ├── CHANGELOG.md
 └── LICENSE
 ```
@@ -236,6 +344,11 @@ feX/
 | Wake word stops | Allow the battery optimisation exemption. Keep the notification visible. |
 | Voice answers are silent | Install a TTS voice in Android settings, or turn off "Speak answers aloud" and read the chat. |
 | Task fails | Open the dashboard Logs page. `shell.run` stays blocked unless you allow it in Settings. |
+| AI answers say "Add your own AI key" | Save a key in Settings and press Test. Check the model name for the provider. |
+| AI stops after many questions | The free tier limit is reached. feX uses local commands until the limit resets. |
+| Voice test says "not ready" | Check the sample is 10–30 s WAV, that the voice server runs on 8020, and press Save voice again. |
+| Voice server is slow | The first sentence loads the model. Keep the server running; later sentences use the cache. |
+| Phone speaks with the system voice | The PC is offline or its voice engine is not ready. Offloading falls back on purpose. |
 
 ## License
 

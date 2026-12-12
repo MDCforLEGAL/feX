@@ -10,6 +10,8 @@
   },
   "wol": { "udpPorts": [9, 7], "packetBytes": 102 },
   "origins": ["mobile", "windows"],
+  "aiProviders": ["gemini", "openai", "groq", "ollama"],
+  "voiceEngines": ["system", "xtts", "f5"],
   "envelope": {
     "type": "object",
     "required": ["v", "id", "type", "ts", "from", "payload"],
@@ -43,6 +45,10 @@
     "chat.send": { "from": ["mobile"], "payload": { "text": "string", "source": "string?" } },
     "chat.reply": { "from": ["windows"], "payload": { "text": "string", "action": "string?", "ok": "boolean?" } },
     "voice.say": { "from": ["mobile"], "payload": { "text": "string" } },
+    "voice.tts": { "from": ["mobile"], "payload": { "text": "string" } },
+    "voice.audio": { "from": ["windows"], "payload": { "id": "string", "text": "string", "engine": "string", "cached": "boolean", "mime": "string", "audio": "base64" } },
+    "settings.push": { "from": ["mobile", "windows"], "payload": { "ai": "object", "tts": "object?" } },
+    "settings.ok": { "from": ["mobile", "windows"], "payload": { "ai": "object", "tts": "object?" } },
     "error.report": { "from": ["mobile", "windows"], "payload": { "record": "object" } }
   },
   "actions": [

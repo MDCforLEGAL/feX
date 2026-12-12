@@ -79,7 +79,11 @@ time in milliseconds.
 | `history.sync` | mobile → PC | Asks for messages newer than `since`. |
 | `history.page` | PC → mobile | Page of history messages. |
 | `chat.send` | mobile → PC | Sends typed text. The PC matches it against local intents. |
-| `chat.reply` | PC → mobile | Spoken-style answer plus the action that ran, if any. |
+| `chat.reply` | PC → mobile | Spoken-style answer plus the action that ran, if any. `fallback` says why local commands answered (`no_key`, `rate_limit`, `auth`, `disabled`). |
+| `voice.tts` | mobile → PC | Asks the PC to render speech with its voice engine. |
+| `voice.audio` | PC → mobile | Rendered WAV as base64, plus `id`, `text`, `engine` and `cached`. |
+| `settings.push` | both | Sends AI and voice settings over the LAN. Includes `key` only when the user chose to send it. |
+| `settings.ok` | both | Confirms stored settings. |
 | `voice.say` | mobile → PC | Asks the PC to speak text with its local TTS. |
 | `error.report` | both | Shares a sanitized crash record for the log file. |
 
@@ -101,6 +105,19 @@ Only these actions are accepted. Anything else returns `unsupported_action`.
 | `process.list` | `{}` | Returns the top 20 processes by memory. |
 | `power.status` | `{}` | Returns uptime and power state. |
 | `shell.run` | `{ "command": "…" }` | Only when `allowShell` is `true`. |
+
+## Voice offloading
+
+The phone picks where a sentence is spoken:
+
+1. A cached clip for a common phrase plays at once.
+2. With the PC reachable, `voice.tts` asks the PC for the cloned voice. The PC
+   answers with `voice.audio` (base64 WAV, up to 4 MB) or `task.result` with
+   `ok: false` when the engine is not ready.
+3. Otherwise the phone speaks with its on-device voice.
+
+The phone reads `tts.ready.ok` from any `state` frame to know whether offloading
+can work.
 
 ## Wake-on-LAN
 

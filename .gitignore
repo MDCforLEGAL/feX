@@ -16,6 +16,12 @@ secrets.json
 config.local.json
 settings.local.json
 
+# --- Personal voice samples ------------------------------------
+# Reference voices are personal. Only the guide is tracked.
+assets/voices/*.wav
+assets/voices/*.mp3
+assets/voices/*.m4a
+
 # --- feX local runtime data ------------------------------------
 # Local logs, crash reports and conversation databases must never
 # be committed. They are per-device and may contain private context.

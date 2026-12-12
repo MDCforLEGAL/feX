@@ -3,6 +3,36 @@
 All notable changes to feX are listed here.
 The format follows the four fixed sections: **Added**, **Changed**, **Fixed**, **Removed**.
 
+## [0.2.0] — 2026-12-12
+
+Your own AI key, a cloned assistant voice, voice offloading and an audio cache.
+
+### Added
+
+- **BYOK AI:** provider, model, endpoint and key settings in the Windows dashboard and the Android app (Google Gemini, OpenAI, Groq, local Ollama).
+- **Native key storage:** Windows DPAPI on the PC, Android Keystore AES-GCM on the phone. Keys never enter `config.json`, logs or commits.
+- **AI over the LAN:** `settings.push` / `settings.ok` sync AI and voice settings between the paired phone and the PC, including the key when the user sends it on purpose.
+- **Graceful AI fallback:** no key, rate limit or refused key falls back to local commands with one short prompt to open Settings.
+- **Voice cloning on Windows:** Coqui XTTS v2 and F5-TTS engines plus the system voice, a reference sample at `assets/voices/custom_voice.wav`, `scripts/voice_server.py`, `scripts/Install-feX-Voice.ps1`, and a dashboard Voice panel with test playback, phrase pre-render and cache clearing.
+- **Mobile voice offloading:** `VoiceRouter` uses a cached clip, then the PC clone over the LAN, then the on-device voice.
+- **Audio cache:** rendered clips are stored per text on both devices, and common phrases are pre-rendered after pairing, so greetings and confirmations are instant.
+- **Phone-side AI:** the app asks the provider directly when the PC is offline and a key is saved on the phone.
+- **Guides:** AI key onboarding in `README.md`, `assets/voices/README.md` for recording a sample, and protocol notes for the new messages.
+
+### Changed
+
+- `chat.send` and `state` carry AI and voice status, so both clients show the same state.
+- Dashboard chat shows why local commands answered instead of the provider.
+- README and architecture notes list the new modules and scripts.
+
+### Fixed
+
+- `state.get` returns the full agent state, including voice readiness, which the phone reads before offloading speech.
+
+### Removed
+
+- Nothing.
+
 ## [0.1.0] — 2026-12-12
 
 First working version of the feX ecosystem: Android assistant + Windows desktop agent over the local network.

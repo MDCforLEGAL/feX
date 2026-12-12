@@ -22,6 +22,9 @@ power and speech output.
 | `core/logger.js` | JSON-line logs, secret removal, GitHub issue URL and API, rate limit |
 | `core/server.js` | HTTP dashboard + WebSocket control channel, pairing, auth |
 | `core/autostart.js` | HKCU Run entry management |
+| `core/ai.js` | BYOK provider router: Gemini, OpenAI, Groq, Ollama; error classes |
+| `core/tts.js` | voice engines (system, XTTS, F5), reference sample check, clip cache, phrase pre-render |
+| `core/securestore.js` | DPAPI-protected secret file, masked hints, no plaintext key on disk |
 | `main/agent.js` | headless entry point |
 | `main/electron-main.js` | tray and window shell |
 | `scripts/*.ps1` | WoL setup, auto-start install, diagnostics |
@@ -40,6 +43,10 @@ power and speech output.
 | `core/FexClient.kt` | connection state, pairing, chat, history sync |
 | `core/LocalCommands.kt` | phone-side commands through accessibility |
 | `core/GitHubReporter.kt` | REST issue creation or pre-filled URL |
+| `core/SecureStore.kt` | Android Keystore AES-GCM encryption for the AI key |
+| `core/AiClient.kt` | provider calls on the phone when the PC is offline |
+| `voice/VoiceRouter.kt` | cached clip → PC clone over LAN → on-device voice |
+| `voice/VoiceCache.kt` | rendered clip cache and common phrase list |
 | `voice/Tts.kt` | on-device TTS with barge-in |
 | `voice/Earcons.kt` | quiet UI cues from `res/raw` |
 | `voice/WakeWord.kt` | continuous "hey feX" recognition with restart |
@@ -61,6 +68,11 @@ power and speech output.
 6. Status: `state.get` and `state`, plus pushed `state` frames on changes.
 7. History: the phone sends `history.sync` with `since`; the agent returns
    `history.page`.
+8. Voice: the phone sends `voice.tts`; the agent renders with the configured
+   engine and answers `voice.audio` with base64 WAV. On failure the phone speaks
+   with its own voice.
+9. Settings: either side sends `settings.push` (AI provider, model, endpoint and
+   optionally the key); the receiver saves and confirms with `settings.ok`.
 
 ## Security notes
 
@@ -70,7 +82,10 @@ power and speech output.
 - `shell.run` is disabled until the user turns it on.
 - Logs and issue reports pass through a sanitiser that removes GitHub tokens,
   bearer headers, passwords and the user's home path.
-- No cloud service, analytics or telemetry is used.
+- No cloud service, analytics or telemetry is used. An AI provider is called
+  only when the user configures a key, and only with the text the user sends.
+- The AI key is encrypted at rest (DPAPI on the PC, Keystore on the phone) and
+  appears in no log, config file or issue report.
 
 ## Design constraints
 
