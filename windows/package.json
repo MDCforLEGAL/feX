@@ -3,8 +3,9 @@
   "version": "0.1.0",
   "description": "feX Windows desktop agent: local network bridge, task execution and wake-on-LAN",
   "license": "MIT",
+  "author": "feX contributors",
   "type": "module",
-  "main": "src/main/agent.js",
+  "main": "src/main/electron-main.js",
   "engines": {
     "node": ">=22.5.0"
   },
@@ -12,12 +13,50 @@
     "start": "node src/main/agent.js",
     "desktop": "electron .",
     "test": "node --test test/*.test.js",
-    "check": "node --check src/main/agent.js && node --test test/*.test.js"
+    "check": "node --check src/main/agent.js && node --test test/*.test.js",
+    "dist:win": "electron-builder --win nsis portable --x64"
   },
   "dependencies": {
     "ws": "^8.18.0"
   },
   "devDependencies": {
-    "electron": "^33.2.0"
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.fex.agent",
+    "productName": "feX Agent",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json",
+      "!test/**"
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "feX",
+      "artifactName": "feX-Agent-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "feX-Agent-Portable-${version}.${ext}"
+    }
   }
 }
