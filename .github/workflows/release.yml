@@ -48,11 +48,17 @@ jobs:
         run: |
           node scripts/release-notes.mjs "${{ steps.meta.outputs.tag }}" > release-notes.md
           if [ -f docs/install-quickstart.md ]; then
-            cat release-notes.md docs/install-quickstart.md > release-body.md
+            cp docs/install-quickstart.md install-quickstart.md
           else
-            echo "No install quickstart in this tag. Using the notes only."
-            cp release-notes.md release-body.md
+            # Older tags may not have the file. Take it from main.
+            git fetch --depth=1 origin main
+            git show origin/main:docs/install-quickstart.md > install-quickstart.md
           fi
+          {
+            cat release-notes.md
+            echo
+            cat install-quickstart.md
+          } > release-body.md
 
       - name: Check the notes have the four sections
         run: |
