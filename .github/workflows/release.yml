@@ -117,14 +117,32 @@ jobs:
           npm install --no-audit --no-fund
           npx electron-builder --win nsis portable --x64
 
+      - name: Name the Windows files
+        shell: bash
+        run: |
+          VERSION="${{ steps.meta.outputs.tag }}"
+          VERSION="${VERSION#v}"
+          cd windows/dist
+          for f in *.exe; do
+            case "$f" in
+              *Setup*) mv "$f" "feX-Agent-Setup-$VERSION.exe" ;;
+              *)       mv "$f" "feX-Agent-Portable-$VERSION.exe" ;;
+            esac
+          done
+          ls -l *.exe
+
       - name: Attach the Windows files
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
-          ls -l windows/dist
           gh release upload "$TAG" windows/dist/*.exe --clobber
+          # Drop the default-named copies from an earlier run of this tag.
+          for old in fex-windows-agent.${TAG#v}.exe fex-windows-agent.Setup.${TAG#v}.exe; do
+            gh release delete-asset "$TAG" "$old" -y 2>/dev/null || true
+          done
+          gh release view "$TAG" --json assets --jq '.assets[].name'
 
   android-build:
     needs: release
@@ -157,10 +175,11 @@ jobs:
 
       - name: Rename the APK
         run: |
-          TAG="${{ steps.meta.outputs.tag }}"
+          VERSION="${{ steps.meta.outputs.tag }}"
+          VERSION="${VERSION#v}"
           mkdir -p out
           cp mobile/app/build/outputs/apk/debug/app-debug.apk \
-            "out/feX-${TAG}-debug.apk"
+            "out/feX-Assistant-$VERSION.apk"
           ls -l out
 
       - name: Attach the APK
@@ -169,3 +188,4 @@ jobs:
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
           gh release upload "$TAG" out/*.apk --clobber
+          gh release delete-asset "$TAG" "feX-$TAG-debug.apk" -y 2>/dev/null || true
