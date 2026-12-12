@@ -1,13 +1,24 @@
 name: Release
 
-# Creates a GitHub release from CHANGELOG.md when a version tag is pushed.
-# The body is taken from the tag's section, so the four sections
-# (Added / Changed / Fixed / Removed) always come from the repository.
+# Creates or updates a GitHub release from CHANGELOG.md.
+#
+# - Push a v* tag: the workflow builds the notes for that tag and publishes.
+# - Run it by hand (Actions -> Release -> Run workflow): pass a tag to rebuild
+#   the notes of an existing release, for example after a failed first attempt.
+#
+# The body always contains the four sections Added / Changed / Fixed / Removed
+# plus the install steps, and the workflow fails when a section is missing.
 
 on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to release, for example v0.1.0'
+        required: true
+        default: 'v0.1.0'
 
 permissions:
   contents: write
@@ -16,8 +27,17 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
+      - name: Pick the tag
+        id: meta
+        run: |
+          TAG="${{ inputs.tag }}"
+          if [ -z "$TAG" ]; then TAG="${{ github.ref_name }}"; fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
       - name: Check out the tag
         uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.meta.outputs.tag }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -25,7 +45,14 @@ jobs:
           node-version: '22'
 
       - name: Build the release notes
-        run: node scripts/release-notes.mjs "${{ github.ref_name }}" > release-notes.md
+        run: |
+          node scripts/release-notes.mjs "${{ steps.meta.outputs.tag }}" > release-notes.md
+          if [ -f docs/install-quickstart.md ]; then
+            cat release-notes.md docs/install-quickstart.md > release-body.md
+          else
+            echo "No install quickstart in this tag. Using the notes only."
+            cp release-notes.md release-body.md
+          fi
 
       - name: Check the notes have the four sections
         run: |
@@ -39,11 +66,16 @@ jobs:
           npm install --omit=dev --no-audit --no-fund
           npm test
 
-      - name: Create the release
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${{ github.ref_name }}" \
-            --title "feX ${{ github.ref_name }}" \
-            --notes-file release-notes.md \
-            --latest
+          TAG="${{ steps.meta.outputs.tag }}"
+          TITLE="feX $TAG"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "The release $TAG already exists. Updating its notes."
+            gh release edit "$TAG" --title "$TITLE" --notes-file release-body.md --latest
+          else
+            echo "Creating the release $TAG."
+            gh release create "$TAG" --title "$TITLE" --notes-file release-body.md --verify-tag --latest
+          fi
