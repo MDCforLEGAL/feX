@@ -161,6 +161,90 @@ test('malformed frames get a hello.err reply', async () => {
   });
 });
 
+test('AI status starts empty and stores a key encrypted out of config.json', async () => {
+  await withServer(async ({ server, dir }) => {
+    const before = await fetch(`http://127.0.0.1:${server.port}/api/ai`).then((r) => r.json());
+    assert.equal(before.hasKey, false);
+    assert.equal(before.providers.length, 4);
+
+    const saved = await fetch(`http://127.0.0.1:${server.port}/api/ai`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: 'groq', key: 'gsk_test_key_1234567890' }),
+    }).then((r) => r.json());
+    assert.equal(saved.hasKey, true);
+    assert.equal(saved.provider, 'groq');
+
+    const after = await fetch(`http://127.0.0.1:${server.port}/api/ai`).then((r) => r.json());
+    assert.equal(after.hasKey, true);
+    assert.ok(!JSON.stringify(after).includes('gsk_test_key'));
+
+    const config = fs.readFileSync(path.join(dir, 'config.json'), 'utf8');
+    assert.ok(!config.includes('gsk_test_key'), 'the key must not be in config.json');
+
+    const cleared = await fetch(`http://127.0.0.1:${server.port}/api/ai`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: '' }),
+    }).then((r) => r.json());
+    assert.equal(cleared.hasKey, false);
+  });
+});
+
+test('chat falls back to local commands when no AI key exists', async () => {
+  await withServer(async ({ server }) => {
+    await fetch(`http://127.0.0.1:${server.port}/api/ai`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: 'gemini', enabled: true }),
+    });
+    const body = await fetch(`http://127.0.0.1:${server.port}/api/history`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'help' }),
+    }).then((r) => r.json());
+    assert.equal(body.fallback, 'no_key');
+    assert.match(body.reply, /lock the pc/);
+  });
+});
+
+test('voice settings and TTS status are exposed', async () => {
+  await withServer(async ({ server }) => {
+    const status = await fetch(`http://127.0.0.1:${server.port}/api/tts/status`).then((r) => r.json());
+    assert.equal(status.engine, 'system');
+    assert.equal(status.engines.length, 3);
+
+    const saved = await fetch(`http://127.0.0.1:${server.port}/api/ai/settings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tts: { engine: 'xtts', language: 'tr' } }),
+    }).then((r) => r.json());
+    assert.equal(saved.engine, 'xtts');
+    assert.equal(saved.language, 'tr');
+    assert.equal(saved.ready.ok, false);
+  });
+});
+
+test('TTS request without a working engine answers with a clear error', async () => {
+  await withServer(async ({ server }) => {
+    const response = await fetch(`http://127.0.0.1:${server.port}/api/tts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Hello.' }),
+    });
+    if (process.platform === 'win32') {
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('content-type'), 'audio/wav');
+    } else {
+      assert.equal(response.status, 503);
+      const body = await response.json();
+      assert.equal(body.ok, false);
+      assert.equal(typeof body.error, 'string');
+    }
+  });
+});
+
+
 test('known token reconnects without pairing again', async () => {
   await withServer(async ({ server }) => {
     const state = await fetch(`http://127.0.0.1:${server.port}/api/state`).then((r) => r.json());

@@ -31,6 +31,10 @@ export const MESSAGE_TYPES = [
   'chat.send',
   'chat.reply',
   'voice.say',
+  'voice.tts',
+  'voice.audio',
+  'settings.push',
+  'settings.ok',
   'error.report',
 ];
 

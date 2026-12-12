@@ -43,6 +43,20 @@ async function loadState() {
   $('pair-code').textContent = state.pairingCode ?? '------';
   if (document.activeElement !== $('wol-mac')) $('wol-mac').value = state.mac ?? '';
   if (document.activeElement !== $('set-mac')) $('set-mac').value = state.mac ?? '';
+  if (state.ai) {
+    $('ai-provider').value = state.ai.provider ?? 'gemini';
+    if (document.activeElement !== $('ai-model')) $('ai-model').value = state.ai.model ?? '';
+    if (document.activeElement !== $('ai-endpoint')) $('ai-endpoint').value = state.ai.endpoint ?? '';
+    $('ai-key-state').textContent = state.ai.hasKey ? 'saved and encrypted' : state.ai.needsKey ? 'not set' : 'not needed';
+  }
+  if (state.tts) {
+    $('tts-engine').value = state.tts.engine ?? 'system';
+    if (document.activeElement !== $('tts-server')) $('tts-server').value = state.tts.serverUrl ?? '';
+    if (document.activeElement !== $('tts-voice')) $('tts-voice').value = state.tts.voicePath ?? '';
+    const cache = state.tts.cache ?? { clips: 0, bytes: 0 };
+    const ready = state.tts.ready?.ok ? 'ready' : state.tts.ready?.reason ?? 'not ready';
+    $('tts-hint').textContent = `${state.tts.engineLabel} · ${ready} · ${cache.clips} cached clips`;
+  }
   $('set-launch').checked = Boolean(state.launchAtLogin);
   $('set-shell').checked = Boolean(state.allowShell);
   $('set-gh-autosubmit').checked = Boolean(state.github?.autoSubmit);
@@ -154,12 +168,129 @@ $('chat-form').addEventListener('submit', async (event) => {
   if (!text) return;
   input.value = '';
   await api('/api/task', { method: 'POST', body: JSON.stringify({ action: 'power.status' }) }).catch(() => {});
-  await fetch('/api/history', {
+  const response = await fetch('/api/history', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ text }),
-  }).catch(() => {});
+  }).catch(() => null);
+  if (response) {
+    const body = await response.json().catch(() => ({}));
+    $('chat-hint').textContent =
+      body.fallback && body.fallback !== 'disabled' && body.fallback !== 'no_key'
+        ? `${body.fallback === 'rate_limit' ? 'Provider rate limit reached' : 'Provider unavailable'}. Local commands answered. Add or check the AI key in Settings.`
+        : body.fallback === 'no_key'
+          ? 'Answer from local commands. Add an AI key in Settings for smart replies.'
+          : 'Text chat is stored locally in fex.db with the phone history.';
+  }
   await loadHistory();
+});
+
+// --- AI provider -------------------------------------------------------
+$('ai-provider').addEventListener('change', () => {
+  const presets = {
+    gemini: { model: 'gemini-2.0-flash', endpoint: 'https://generativelanguage.googleapis.com/v1beta' },
+    openai: { model: 'gpt-4o-mini', endpoint: 'https://api.openai.com/v1' },
+    groq: { model: 'llama-3.3-70b-versatile', endpoint: 'https://api.groq.com/openai/v1' },
+    ollama: { model: 'llama3.1', endpoint: 'http://127.0.0.1:11434/v1' },
+  };
+  const preset = presets[$('ai-provider').value];
+  if (preset) {
+    $('ai-model').value = preset.model;
+    $('ai-endpoint').value = preset.endpoint;
+  }
+});
+
+$('btn-save-ai').addEventListener('click', async () => {
+  const body = {
+    provider: $('ai-provider').value,
+    model: $('ai-model').value.trim(),
+    endpoint: $('ai-endpoint').value.trim(),
+  };
+  const key = $('ai-key').value.trim();
+  if (key) body.key = key;
+  try {
+    const status = await api('/api/ai', { method: 'POST', body: JSON.stringify(body) });
+    $('ai-key').value = '';
+    $('ai-hint').textContent = status.hasKey || !status.needsKey ? 'Saved. Smart answers are on.' : 'Saved, but no key is set yet.';
+    await loadState();
+  } catch (error) {
+    $('ai-hint').textContent = `Could not save: ${error.message}`;
+  }
+});
+
+$('btn-clear-ai').addEventListener('click', async () => {
+  await api('/api/ai', { method: 'POST', body: JSON.stringify({ key: '' }) });
+  $('ai-hint').textContent = 'Key removed. Local commands answer all messages.';
+  await loadState();
+});
+
+$('btn-test-ai').addEventListener('click', async () => {
+  $('ai-hint').textContent = 'Asking the provider…';
+  const result = await api('/api/ai/test', { method: 'POST', body: JSON.stringify({ text: 'Reply with one short sentence.' }) });
+  $('ai-hint').textContent = result.ok
+    ? `Answer: ${result.text}`
+    : `${result.error} (${result.code})`;
+});
+
+// --- voice -------------------------------------------------------------
+$('tts-engine').addEventListener('change', () => {
+  const presets = { system: '', xtts: 'http://127.0.0.1:8020', f5: 'http://127.0.0.1:7860' };
+  $('tts-server').value = presets[$('tts-engine').value] ?? '';
+});
+
+$('btn-save-tts').addEventListener('click', async () => {
+  const status = await api('/api/ai/settings', {
+    method: 'POST',
+    body: JSON.stringify({
+      tts: {
+        engine: $('tts-engine').value,
+        serverUrl: $('tts-server').value.trim(),
+        voicePath: $('tts-voice').value.trim(),
+      },
+    }),
+  });
+  $('tts-hint').textContent = `${status.engineLabel} · ${status.ready.ok ? 'ready' : status.ready.reason}`;
+  await loadState();
+});
+
+$('btn-test-tts').addEventListener('click', async () => {
+  $('tts-hint').textContent = 'Rendering a sample…';
+  try {
+    const response = await fetch('/api/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'feX is ready. This is my voice.' }),
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      $('tts-hint').textContent = body.error ?? 'The voice engine is not ready.';
+      return;
+    }
+    const url = URL.createObjectURL(await response.blob());
+    await new Audio(url).play().catch(() => {});
+    $('tts-hint').textContent = `Rendered ${response.headers.get('X-FeX-Engine') ?? 'clip'}${response.headers.get('X-FeX-Cached') === 'true' ? ' from cache' : ''}.`;
+  } catch (error) {
+    $('tts-hint').textContent = error.message;
+  }
+});
+
+$('btn-prerender').addEventListener('click', async () => {
+  $('tts-hint').textContent = 'Caching common phrases…';
+  const result = await api('/api/tts/prerender', { method: 'POST', body: JSON.stringify({}) });
+  $('tts-hint').textContent = `${result.ok} of ${result.total} phrases cached.`;
+  await loadState();
+});
+
+$('btn-clear-cache').addEventListener('click', async () => {
+  await api('/api/tts/clear', { method: 'POST' });
+  await loadState();
+});
+
+$('btn-send-settings').addEventListener('click', async () => {
+  const result = await api('/api/settings/push', { method: 'POST', body: JSON.stringify({ includeKey: false }) });
+  $('sync-hint').textContent = result.ok
+    ? `Sent to ${result.sent} phone. The key stays on this PC unless you send it with the key.`
+    : 'No paired phone is connected.';
 });
 
 $('history-search').addEventListener('input', (event) => {

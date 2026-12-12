@@ -16,6 +16,9 @@ import { log, issueUrl, crashRecord, pruneLogs, logDir } from './logger.js';
 import { runTask, powerStatus } from './tasks.js';
 import { sendWol, primaryAddress, primaryMac } from './wol.js';
 import { parseCommand, describeResult } from './commands.js';
+import { askAi, aiStatus, normalizeAiConfig, PROVIDERS } from './ai.js';
+import { synthesize, prerender, ttsStatus, clearCache, normalizeTtsConfig, DEFAULT_PHRASES } from './tts.js';
+import { getSecret, setSecret, deleteSecret, hasSecret, SECRET_NAMES } from './securestore.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const UI_DIR = path.resolve(here, '..', 'ui');
@@ -115,6 +118,7 @@ export async function startServer(options = {}) {
   const history = options.history;
   const clients = new Set();
   const events = [];
+  let aiKey = await getSecret(SECRET_NAMES.ai);
 
   if (!config.pairingCode) {
     config = { ...config, pairingCode: newPairingCode() };
@@ -158,8 +162,24 @@ export async function startServer(options = {}) {
     }
   }
 
-  async function handleCommandText(text, origin, source) {
-    const userMessage = pushHistory({ role: 'user', text, origin, source });
+  /** Run the AI provider, or report why local commands must answer instead. */
+  async function answerWithAi(text) {
+    const cfg = normalizeAiConfig(config.ai);
+    if (!cfg.enabled) return { ok: false, code: 'disabled' };
+    const needKey = PROVIDERS[cfg.provider].needsKey;
+    if (needKey && !aiKey) return { ok: false, code: 'no_key' };
+    const historyRows = history
+      .recent(8)
+      .reverse()
+      .map((row) => ({ role: row.role, text: row.text }));
+    const result = await askAi({ config: cfg, key: aiKey, text, history: historyRows });
+    if (result.ok) record('info', 'ai answer', { provider: cfg.provider });
+    else record('warn', `ai fallback: ${result.code}`, { provider: cfg.provider });
+    return result;
+  }
+
+  async function handleCommandText(text, origin, source, { recordUser = true } = {}) {
+    const userMessage = recordUser ? pushHistory({ role: 'user', text, origin, source }) : null;
     const intent = parseCommand(text);
     let result = null;
     let replyText;
@@ -233,7 +253,7 @@ export async function startServer(options = {}) {
 
     switch (type) {
       case 'state.get':
-        reply('state', { ...powerStatus(), volume: null, paired: true });
+        reply('state', { ...publicState(), volume: null });
         break;
 
       case 'task.run': {
@@ -276,12 +296,58 @@ export async function startServer(options = {}) {
           reply('chat.reply', { text: 'That message was empty.', ok: false });
           return;
         }
+        const ai = await answerWithAi(text);
+        if (ai.ok) {
+          pushHistory({ role: 'user', text, origin: 'mobile', source: payload.source ?? 'text' });
+          pushHistory({ role: 'assistant', text: ai.text, origin: 'windows', source: 'ai' });
+          reply('chat.reply', { text: ai.text, source: 'ai', ok: true });
+          broadcastEvent();
+          break;
+        }
         const outcome = await handleCommandText(text, 'mobile', payload.source ?? 'text');
         reply('chat.reply', {
           text: outcome.replyText,
           action: outcome.result?.action ?? null,
           ok: outcome.result?.ok ?? null,
+          fallback: ai.code ?? 'disabled',
         });
+        break;
+      }
+
+      case 'voice.tts': {
+        const text = String(payload.text ?? '').slice(0, 800);
+        const result = await synthesize(text, config.tts);
+        if (!result.ok) {
+          reply('task.result', { ok: false, action: 'voice.tts', error: result.error });
+          break;
+        }
+        const audio = fs.readFileSync(result.path).toString('base64');
+        reply('voice.audio', {
+          id: message.id,
+          text,
+          engine: result.engine,
+          cached: result.cached,
+          mime: 'audio/wav',
+          audio,
+        });
+        break;
+      }
+
+      case 'settings.push': {
+        const incoming = payload.ai ?? {};
+        if (typeof incoming.key === 'string' && incoming.key.trim()) {
+          await setSecret(SECRET_NAMES.ai, incoming.key.trim());
+          aiKey = incoming.key.trim();
+        }
+        config = {
+          ...config,
+          ai: normalizeAiConfig({ ...config.ai, ...incoming }),
+          tts: incoming.tts ? normalizeTtsConfig({ ...config.tts, ...incoming.tts }) : config.tts,
+        };
+        saveConfig(config, configFile);
+        reply('settings.ok', { ai: publicState().ai, tts: publicState().tts });
+        record('info', 'settings synced from phone', { provider: config.ai.provider });
+        broadcastEvent();
         break;
       }
 
@@ -324,6 +390,8 @@ export async function startServer(options = {}) {
       launchAtLogin: Boolean(config.launchAtLogin),
       pairingCode: config.pairingCode,
       github: { repo: config.github?.repo, hasToken: Boolean(config.github?.token), autoSubmit: Boolean(config.github?.autoSubmit) },
+      ai: aiStatus(config.ai, Boolean(aiKey)),
+      tts: ttsStatus(config.tts),
       protocol: PROTOCOL_VERSION,
       app: '0.1.0',
     };
@@ -344,6 +412,13 @@ export async function startServer(options = {}) {
         const body = await readBody(req);
         const text = String(body.text ?? '').trim();
         if (!text) return json(res, 400, { error: 'text is required' });
+        const ai = await answerWithAi(text);
+        if (ai.ok) {
+          pushHistory({ role: 'user', text, origin: 'windows', source: 'text' });
+          pushHistory({ role: 'assistant', text: ai.text, origin: 'windows', source: 'ai' });
+          broadcastEvent();
+          return json(res, 200, { ok: true, reply: ai.text, source: 'ai', action: null, taskOk: true });
+        }
         const outcome = await handleCommandText(text, 'windows', 'text');
         broadcastEvent();
         return json(res, 200, {
@@ -351,7 +426,92 @@ export async function startServer(options = {}) {
           reply: outcome.replyText,
           action: outcome.result?.action ?? null,
           taskOk: outcome.result?.ok ?? null,
+          fallback: ai.code ?? 'disabled',
         });
+      }
+
+      if (pathname === '/api/ai' && req.method === 'GET') {
+        return json(res, 200, { ...aiStatus(config.ai, Boolean(aiKey)), secureStorage: process.platform === 'win32' ? 'dpapi' : 'dev' });
+      }
+      if (pathname === '/api/ai' && req.method === 'POST') {
+        const body = await readBody(req);
+        if (typeof body.key === 'string') {
+          const key = body.key.trim();
+          if (key === '') {
+            deleteSecret(SECRET_NAMES.ai);
+            aiKey = null;
+          } else {
+            const stored = await setSecret(SECRET_NAMES.ai, key);
+            if (!stored.ok) return json(res, 500, { error: 'Could not store the key securely.' });
+            aiKey = key;
+          }
+        }
+        config = { ...config, ai: normalizeAiConfig({ ...config.ai, ...body, enabled: true }) };
+        saveConfig(config, configFile);
+        record('info', 'ai settings updated', { provider: config.ai.provider, hasKey: Boolean(aiKey) });
+        broadcastEvent();
+        return json(res, 200, aiStatus(config.ai, Boolean(aiKey)));
+      }
+      if (pathname === '/api/ai/test' && req.method === 'POST') {
+        const body = await readBody(req);
+        const result = await askAi({
+          config: config.ai,
+          key: aiKey,
+          text: String(body.text ?? 'Say hello in one short sentence.'),
+        });
+        return json(res, 200, { ...result, key: undefined });
+      }
+      if (pathname === '/api/tts/status' && req.method === 'GET') {
+        return json(res, 200, ttsStatus(config.tts));
+      }
+      if (pathname === '/api/tts' && req.method === 'POST') {
+        const body = await readBody(req);
+        const text = String(body.text ?? '').slice(0, 800);
+        if (!text.trim()) return json(res, 400, { error: 'text is required' });
+        const result = await synthesize(text, config.tts);
+        if (!result.ok) return json(res, 503, { ok: false, code: result.code, error: result.error });
+        const audio = fs.readFileSync(result.path);
+        res.writeHead(200, {
+          'Content-Type': 'audio/wav',
+          'Content-Length': audio.length,
+          'X-FeX-Engine': result.engine,
+          'X-FeX-Cached': String(result.cached),
+          'Cache-Control': 'no-store',
+        });
+        return res.end(audio);
+      }
+      if (pathname === '/api/tts/prerender' && req.method === 'POST') {
+        const body = await readBody(req).catch(() => ({}));
+        const phrases = Array.isArray(body.phrases) && body.phrases.length ? body.phrases.slice(0, 40) : DEFAULT_PHRASES;
+        return json(res, 200, await prerender(config.tts, phrases));
+      }
+      if (pathname === '/api/tts/clear' && req.method === 'POST') {
+        clearCache();
+        return json(res, 200, ttsStatus(config.tts));
+      }
+      if (pathname === '/api/settings/push' && req.method === 'POST') {
+        const body = await readBody(req).catch(() => ({}));
+        const payload = {
+          ai: { ...normalizeAiConfig(config.ai), hasKey: Boolean(aiKey) },
+          tts: normalizeTtsConfig(config.tts),
+        };
+        if (body.includeKey === true && aiKey) payload.ai.key = aiKey;
+        const frame = JSON.stringify(envelope('settings.push', payload, 'windows'));
+        let sent = 0;
+        for (const socket of clients) {
+          if (socket.fexPaired && socket.readyState === 1) {
+            socket.send(frame);
+            sent += 1;
+          }
+        }
+        return json(res, 200, { ok: sent > 0, sent, includedKey: Boolean(payload.ai.key) });
+      }
+      if (pathname === '/api/ai/settings' && req.method === 'POST') {
+        const body = await readBody(req);
+        config = { ...config, tts: normalizeTtsConfig({ ...config.tts, ...(body.tts ?? {}) }) };
+        saveConfig(config, configFile);
+        broadcastEvent();
+        return json(res, 200, ttsStatus(config.tts));
       }
       if (pathname === '/api/history' && req.method === 'DELETE') {
         history.clear();

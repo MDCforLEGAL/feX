@@ -94,7 +94,7 @@
               <input class="input chat-input" id="chat-input" autocomplete="off" placeholder="Type a message for the agent…" />
               <button class="btn" type="submit">Send</button>
             </form>
-            <p class="hint">Text chat is stored locally in <code>fex.db</code> with the phone history.</p>
+            <p class="hint" id="chat-hint">Text chat is stored locally in <code>fex.db</code> with the phone history.</p>
           </div>
         </section>
 
@@ -141,6 +141,70 @@
             <div class="row">
               <button class="btn" id="btn-save-settings">Save settings</button>
               <span class="hint" id="settings-hint"></span>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>AI provider (your own key)</h2>
+            <p class="muted">feX asks your provider directly. The key is encrypted with Windows DPAPI and never leaves this PC unless you send it to your phone.</p>
+            <label class="field">
+              <span>Provider</span>
+              <select class="input" id="ai-provider">
+                <option value="gemini">Google Gemini</option>
+                <option value="openai">OpenAI</option>
+                <option value="groq">Groq</option>
+                <option value="ollama">Ollama (local)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Model</span>
+              <input class="input" id="ai-model" placeholder="gemini-2.0-flash" />
+            </label>
+            <label class="field">
+              <span>Endpoint</span>
+              <input class="input" id="ai-endpoint" placeholder="https://…" />
+            </label>
+            <label class="field">
+              <span>API key <span class="hint" id="ai-key-state">not set</span></span>
+              <input class="input" id="ai-key" type="password" placeholder="paste your key" autocomplete="off" />
+            </label>
+            <div class="row">
+              <button class="btn" id="btn-save-ai">Save key</button>
+              <button class="btn btn-quiet" id="btn-test-ai">Test</button>
+              <button class="btn btn-quiet" id="btn-clear-ai">Remove key</button>
+            </div>
+            <p class="hint" id="ai-hint">Smart answers are off until you save a key. Local commands always work.</p>
+          </div>
+
+          <div class="card">
+            <h2>Voice</h2>
+            <p class="muted">The cloning engine uses your own reference sample for a calm, natural voice.</p>
+            <label class="field">
+              <span>Engine</span>
+              <select class="input" id="tts-engine">
+                <option value="system">Windows system voice</option>
+                <option value="xtts">Coqui XTTS v2 (voice cloning)</option>
+                <option value="f5">F5-TTS (voice cloning)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Voice server</span>
+              <input class="input" id="tts-server" placeholder="http://127.0.0.1:8020" />
+            </label>
+            <label class="field">
+              <span>Reference sample</span>
+              <input class="input" id="tts-voice" placeholder="assets/voices/custom_voice.wav" />
+            </label>
+            <p class="hint" id="tts-hint">Run scripts/Install-feX-Voice.ps1 once to set up the engine.</p>
+            <div class="row">
+              <button class="btn" id="btn-save-tts">Save voice</button>
+              <button class="btn btn-quiet" id="btn-test-tts">Speak test</button>
+              <button class="btn btn-quiet" id="btn-prerender">Cache common phrases</button>
+              <button class="btn btn-quiet" id="btn-clear-cache">Clear cache</button>
+            </div>
+            <div class="row" style="margin-top:14px">
+              <button class="btn btn-quiet" id="btn-send-settings">Send settings to phone</button>
+              <span class="hint" id="sync-hint"></span>
             </div>
           </div>
         </section>

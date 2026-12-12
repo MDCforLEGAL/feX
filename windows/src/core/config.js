@@ -22,6 +22,9 @@ export const DEFAULT_CONFIG = {
   ttsVoice: null,
   logRetentionDays: 14,
   github: { repo: 'MDCforLEGAL/feX', token: null, autoSubmit: false },
+  // BYOK AI: the key is never stored here, only in the encrypted secret store.
+  ai: { provider: 'gemini', model: '', endpoint: '', language: 'en', enabled: false },
+  tts: { engine: 'system', serverUrl: '', voicePath: '', language: 'en', speed: 1 },
 };
 
 /** Resolve the data folder, creating it when missing. */
@@ -55,6 +58,8 @@ export function loadConfig(file = configPath()) {
     ...DEFAULT_CONFIG,
     ...stored,
     github: { ...DEFAULT_CONFIG.github, ...(stored.github ?? {}) },
+    ai: { ...DEFAULT_CONFIG.ai, ...(stored.ai ?? {}) },
+    tts: { ...DEFAULT_CONFIG.tts, ...(stored.tts ?? {}) },
     pairedDevices: Array.isArray(stored.pairedDevices) ? stored.pairedDevices : [],
   };
 }
