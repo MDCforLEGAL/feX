@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/MDCforLEGAL/feX/shared/protocol/feX-protocol.json",
+  "title": "feX LAN protocol v1",
+  "version": 1,
+  "transport": {
+    "discovery": { "protocol": "udp", "port": 41234 },
+    "control": { "protocol": "websocket", "port": 47800, "path": "/ws" },
+    "dashboard": { "protocol": "http", "port": 47800 }
+  },
+  "wol": { "udpPorts": [9, 7], "packetBytes": 102 },
+  "origins": ["mobile", "windows"],
+  "envelope": {
+    "type": "object",
+    "required": ["v", "id", "type", "ts", "from", "payload"],
+    "additionalProperties": true,
+    "properties": {
+      "v": { "type": "integer", "const": 1 },
+      "id": { "type": "string", "minLength": 1 },
+      "type": { "type": "string" },
+      "ts": { "type": "integer" },
+      "from": { "type": "string", "enum": ["mobile", "windows"] },
+      "token": { "type": "string" },
+      "payload": { "type": "object" }
+    }
+  },
+  "messages": {
+    "hello": { "from": ["mobile"], "payload": { "device": "string", "appVersion": "string", "token": "string?" } },
+    "hello.ok": { "from": ["windows"], "payload": { "name": "string", "mac": "string", "os": "string", "appVersion": "string", "capabilities": "string[]", "paired": "boolean" } },
+    "hello.err": { "from": ["windows"], "payload": { "reason": "string" } },
+    "pair.request": { "from": ["mobile"], "payload": { "code": "string", "device": "string" } },
+    "pair.ok": { "from": ["windows"], "payload": { "token": "string" } },
+    "pair.err": { "from": ["windows"], "payload": { "reason": "string" } },
+    "ping": { "from": ["mobile", "windows"], "payload": {} },
+    "pong": { "from": ["mobile", "windows"], "payload": { "echo": "string?" } },
+    "state.get": { "from": ["mobile"], "payload": {} },
+    "state": { "from": ["windows"], "payload": { "powerState": "string", "volume": "integer?", "uptimeSec": "integer", "hostname": "string" } },
+    "task.run": { "from": ["mobile"], "payload": { "action": "string", "args": "object?" } },
+    "task.result": { "from": ["windows"], "payload": { "ok": "boolean", "action": "string", "output": "any?", "error": "string?" } },
+    "history.append": { "from": ["mobile", "windows"], "payload": { "message": "object" } },
+    "history.sync": { "from": ["mobile"], "payload": { "since": "integer", "limit": "integer?" } },
+    "history.page": { "from": ["windows"], "payload": { "messages": "object[]" } },
+    "chat.send": { "from": ["mobile"], "payload": { "text": "string", "source": "string?" } },
+    "chat.reply": { "from": ["windows"], "payload": { "text": "string", "action": "string?", "ok": "boolean?" } },
+    "voice.say": { "from": ["mobile"], "payload": { "text": "string" } },
+    "error.report": { "from": ["mobile", "windows"], "payload": { "record": "object" } }
+  },
+  "actions": [
+    "app.launch",
+    "url.open",
+    "system.lock",
+    "system.sleep",
+    "system.shutdown",
+    "system.restart",
+    "system.volume",
+    "media.playpause",
+    "process.list",
+    "power.status",
+    "shell.run"
+  ],
+  "historyMessage": {
+    "required": ["id", "role", "text", "origin", "ts"],
+    "properties": {
+      "id": { "type": "string" },
+      "role": { "enum": ["user", "assistant", "system"] },
+      "text": { "type": "string" },
+      "origin": { "enum": ["mobile", "windows"] },
+      "source": { "enum": ["voice", "text", "task"] },
+      "ts": { "type": "integer" }
+    }
+  }
+}

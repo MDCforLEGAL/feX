@@ -1,0 +1,97 @@
+# ---------------------------------------------------------------
+# feX — repository ignore rules (Android + Node/Electron Windows)
+# ---------------------------------------------------------------
+
+# --- Secrets & environment -------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.keystore
+*.jks
+keystore.properties
+google-services.json
+secrets.json
+config.local.json
+settings.local.json
+
+# --- feX local runtime data ------------------------------------
+# Local logs, crash reports and conversation databases must never
+# be committed. They are per-device and may contain private context.
+*.log
+logs/
+crash-reports/
+fex-data/
+fex.db
+fex.db-journal
+fex.db-wal
+fex.db-shm
+*.sqlite
+*.sqlite3
+recordings/
+exports/
+
+# --- Node / Electron (Windows agent) ---------------------------
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.npm/
+.pnpm-store/
+dist/
+out/
+release/
+build/
+*.tsbuildinfo
+.electron/
+electron-builder-effective-config.yaml
+
+# --- Android / Gradle (Mobile app) -----------------------------
+.gradle/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+*.iml
+output.json
+lint-results*.html
+lint-results*.xml
+
+# --- IDE / editor ----------------------------------------------
+.idea/
+*.iws
+*.ipr
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.example.json
+.project
+.classpath
+.settings/
+*.sublime-workspace
+*.swp
+*.swo
+
+# --- OS temporary files ----------------------------------------
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# --- Local artifacts -------------------------------------------
+tmp/
+temp/
+*.tmp
+*.bak
